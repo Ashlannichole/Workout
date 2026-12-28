@@ -7,6 +7,11 @@ import ExerciseSwap from '../components/ExerciseSwap.jsx'
 import { EXERCISE_BY_ID } from '../data/exercises.js'
 import { historyForExercise, isPrWeek, suggestWeight } from '../lib/progression.js'
 
+/** Plans saved before multi-select store a bare string. Render both. */
+function formatModality(modality) {
+  return (Array.isArray(modality) ? modality : [modality]).filter(Boolean).join(' + ')
+}
+
 export default function Plan({ planId, onNavigate }) {
   const {
     state,
@@ -58,7 +63,7 @@ export default function Plan({ planId, onNavigate }) {
   return (
     <>
       <AppBar
-        eyebrow={`${plan.weeks}-week plan · ${plan.modality}`}
+        eyebrow={`${plan.weeks}-week plan · ${formatModality(plan.modality)}`}
         title={plan.name}
         action="New"
         onAction={() => onNavigate('build')}
@@ -216,7 +221,7 @@ export default function Plan({ planId, onNavigate }) {
                   >
                     <span className="choice__t">{p.name}</span>
                     <span className="choice__s">
-                      {p.weeks} weeks · week {p.currentWeek} · {p.modality}
+                      {p.weeks} weeks · week {p.currentWeek} · {formatModality(p.modality)}
                     </span>
                   </button>
                 ))}

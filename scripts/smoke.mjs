@@ -127,6 +127,96 @@ ok(a.join() === c.join(), 'same seed must be reproducible')
 console.log(`  seed1 ${a.join(', ')}`)
 console.log(`  seed2 ${b.join(', ')}`)
 
+console.log('--- multi-modality hybrid sessions ---')
+{
+  const hybridOpts = {
+    equipment: ['gym', 'home'],
+    modality: ['weightlifting', 'pilates'],
+    goal: 'tone',
+    muscleGroups: ['quads', 'back', 'chest', 'core'],
+    durationMin: 30,
+    activityLevel: 'returning',
+  }
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const r = generateSession({ ...hybridOpts, seed })
+    const mods = new Set(r.exercises.map((i) => EXERCISE_BY_ID[i.exerciseId].modality))
+    ok(mods.has('weightlifting'), `seed ${seed}: hybrid dropped weightlifting entirely`)
+    ok(mods.has('pilates'), `seed ${seed}: hybrid dropped pilates entirely`)
+    ok(r.exercises.length <= 8, `seed ${seed}: ${r.exercises.length} lifts exceeds the ceiling`)
+  }
+  const one = generateSession({ ...hybridOpts, seed: 1 })
+  console.log(
+    '  30min strength+pilates ->',
+    one.exercises
+      .map((i) => `${EXERCISE_BY_ID[i.exerciseId].modality[0]}:${EXERCISE_BY_ID[i.exerciseId].name}`)
+      .join(', '),
+  )
+}
+
+console.log('--- cross-modality stand-ins are reported, never silent ---')
+{
+  // Home equipment has no cable stack, so triceps work falls back to a
+  // calisthenics push-up. Correct swap — but it must be declared.
+  const r = generateSession({
+    equipment: ['home'], modality: ['weightlifting'], goal: 'muscle',
+    muscleGroups: ['triceps', 'glutes'], durationMin: 45, activityLevel: 'regular', seed: 3,
+  })
+  const offModality = r.exercises.filter(
+    (i) => EXERCISE_BY_ID[i.exerciseId].modality !== 'weightlifting',
+  )
+  if (offModality.length) {
+    const declared = r.notes.some((n) => n.includes('another style'))
+    ok(declared, 'a stand-in from another modality was not reported in the notes')
+    console.log(`  ${offModality.length} stand-in(s), reported: ${declared}`)
+  } else {
+    console.log('  no stand-ins needed for this combination')
+  }
+
+  // A full gym covers everything, so nothing should be swapped or reported.
+  const gym = generateSession({
+    equipment: ['gym'], modality: ['weightlifting'], goal: 'muscle',
+    muscleGroups: ['triceps', 'glutes'], durationMin: 45, activityLevel: 'regular', seed: 3,
+  })
+  ok(
+    gym.exercises.every((i) => EXERCISE_BY_ID[i.exerciseId].modality === 'weightlifting'),
+    'a full gym should not need a cross-modality stand-in',
+  )
+  ok(
+    !gym.notes.some((n) => n.includes('another style')),
+    'full gym reported a stand-in it did not make',
+  )
+  console.log('  full gym: no stand-ins, no note')
+}
+
+console.log('--- a bare string modality still works (plans saved before multi-select) ---')
+{
+  const legacy = generateSession({
+    equipment: 'gym', modality: 'weightlifting', goal: 'muscle',
+    muscleGroups: ['chest', 'back'], durationMin: 45, seed: 9,
+  })
+  ok(legacy.exercises.length > 0, 'string modality produced nothing')
+  ok(
+    legacy.exercises.every((i) => EXERCISE_BY_ID[i.exerciseId].modality === 'weightlifting'),
+    'string modality leaked another modality in',
+  )
+  console.log(`  legacy string form -> ${legacy.exercises.length} lifts, all weightlifting`)
+}
+
+console.log('--- short movements still fill the clock ---')
+{
+  for (const dur of [30, 45, 60]) {
+    const r = generateSession({
+      equipment: ['gym'], modality: ['pilates', 'hiit'], goal: 'fat_loss',
+      muscleGroups: ['core', 'full_body', 'quads'], durationMin: dur, seed: 3,
+    })
+    const mins = estimateMinutes(r.exercises, 'fat_loss')
+    ok(mins <= dur, `${dur}min hybrid overshot at ${mins}min`)
+    // Before the time-aware cap this returned under half the requested time.
+    ok(mins >= dur * 0.45, `${dur}min hybrid only filled ${mins}min`)
+    console.log(`  ${dur}min -> ${r.exercises.length} movements, ~${mins}min of work`)
+  }
+}
+
 console.log('--- progressive overload, 12 weeks of bench ---')
 const history = []
 let prevWeight = null

@@ -18,9 +18,12 @@ import { findSubstitutes, buildItemFor } from '../lib/substitution.js'
 const DURATIONS = [20, 30, 45, 60, 75, 90]
 const FREQUENCIES = [2, 3, 4, 5]
 
-/** Sensible sessions/week starting point per modality/goal — always editable. */
+/** Sensible sessions/week starting point per modality/goal — always editable.
+    Low-load modalities only suggest 2 when nothing heavier is selected too. */
 function defaultFrequency(modality, goal) {
-  if (modality === 'pilates' || modality === 'calisthenics') return 2
+  const mods = Array.isArray(modality) ? modality : [modality]
+  const lowLoad = mods.every((m) => m === 'pilates' || m === 'calisthenics')
+  if (lowLoad) return 2
   if (goal === 'tone') return 3
   return 3
 }
@@ -56,11 +59,11 @@ export default function Build({ onNavigate }) {
         : ['gym'],
   )
   const [goal, setGoal] = useState(profile.goal || 'general')
-  const [modality, setModality] = useState('weightlifting')
+  const [modality, setModality] = useState(['weightlifting'])
   const [groups, setGroups] = useState(['chest', 'back'])
   const [duration, setDuration] = useState(45)
   const [weeks, setWeeks] = useState(8)
-  const [frequency, setFrequency] = useState(() => defaultFrequency('weightlifting', 'general'))
+  const [frequency, setFrequency] = useState(() => defaultFrequency(['weightlifting'], 'general'))
   const [frequencyTouched, setFrequencyTouched] = useState(false)
   const [baseSeed, setBaseSeed] = useState(() => Date.now())
   const [previews, setPreviews] = useState(null) // array, one per day-template
@@ -75,6 +78,11 @@ export default function Build({ onNavigate }) {
     setGroups((g) => (g.includes(id) ? g.filter((x) => x !== id) : [...g, id]))
   const toggleEquipment = (id) =>
     setEquipment((eq) => (eq.includes(id) ? eq.filter((x) => x !== id) : [...eq, id]))
+  // At least one modality must stay selected, or there is nothing to build from.
+  const toggleModality = (id) =>
+    setModality((ms) =>
+      ms.includes(id) ? (ms.length > 1 ? ms.filter((x) => x !== id) : ms) : [...ms, id],
+    )
 
   function generate(nextBaseSeed = Date.now()) {
     setBaseSeed(nextBaseSeed)
@@ -169,15 +177,20 @@ export default function Build({ onNavigate }) {
         </section>
 
         <section className="section">
-          <span className="field__label">Modality</span>
-          <div className="choices choices--2" style={{ marginTop: 'var(--s2)' }}>
+          <div className="section__head">
+            <span className="field__label">Modality</span>
+            <span className="label">
+              {modality.length > 1 ? `${modality.length} mixed` : '1 selected'}
+            </span>
+          </div>
+          <div className="choices choices--2">
             {MODALITIES.map((m) => (
               <Choice
                 key={m.id}
                 title={m.name}
                 sub={m.sub}
-                selected={modality === m.id}
-                onClick={() => setModality(m.id)}
+                selected={modality.includes(m.id)}
+                onClick={() => toggleModality(m.id)}
               />
             ))}
           </div>
