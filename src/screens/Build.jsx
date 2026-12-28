@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../state/AppContext.jsx'
 import AppBar from '../components/AppBar.jsx'
 import Choice from '../components/Choice.jsx'
@@ -67,12 +67,28 @@ export default function Build({ onNavigate }) {
   const [frequencyTouched, setFrequencyTouched] = useState(false)
   const [baseSeed, setBaseSeed] = useState(() => Date.now())
   const [previews, setPreviews] = useState(null) // array, one per day-template
+  // Bumped only by a full build, so regenerating a single day doesn't yank
+  // the user back to the top of the results.
+  const [buildCount, setBuildCount] = useState(0)
+  const previewRef = useRef(null)
 
   // Re-suggest a frequency when modality/goal change, unless the user has
   // deliberately picked one already.
   useEffect(() => {
     if (!frequencyTouched) setFrequency(defaultFrequency(modality, goal))
   }, [modality, goal, frequencyTouched])
+
+  // The build button sits at the end of a long form, so on a phone the new
+  // plan renders off-screen and the tap reads as "nothing happened". Bring
+  // the results to the user instead of making them go find them.
+  useEffect(() => {
+    if (!buildCount || !previewRef.current) return
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    previewRef.current.scrollIntoView({
+      behavior: reduced ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }, [buildCount])
 
   const toggleGroup = (id) =>
     setGroups((g) => (g.includes(id) ? g.filter((x) => x !== id) : [...g, id]))
@@ -86,6 +102,7 @@ export default function Build({ onNavigate }) {
 
   function generate(nextBaseSeed = Date.now()) {
     setBaseSeed(nextBaseSeed)
+    setBuildCount((n) => n + 1)
     const buckets = splitGroups(groups, frequency)
     setPreviews(
       buckets.map((bucket, i) =>
@@ -277,12 +294,13 @@ export default function Build({ onNavigate }) {
 
         <div style={{ marginTop: 'var(--s8)' }}>
           <button className="btn btn--dark btn--block" onClick={() => generate()}>
-            {previews ? 'Rebuild plan' : 'Build plan'}
+            {previews ? 'Build a different plan' : 'Build plan'}
           </button>
         </div>
 
         {previews && (
-          <section className="section">
+          // key on buildCount so the arrival animation replays on every build
+          <section className="section arrive" key={buildCount} ref={previewRef}>
             <div className="section__head">
               <h2 className="h2">The plan</h2>
               <span className="label data">

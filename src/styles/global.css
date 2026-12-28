@@ -767,6 +767,22 @@ ol {
   background: #fff;
 }
 
+/* Results arriving after a build. Paired with scrolling them into view, so
+   the section is already moving when the user's eye lands on it. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.arrive {
+  animation: arrive 0.26s var(--ease) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
