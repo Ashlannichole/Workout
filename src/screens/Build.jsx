@@ -194,6 +194,13 @@ export default function Build({ onNavigate }) {
               />
             ))}
           </div>
+          {/* Modality was single-select for months, so nothing about these
+              chips suggests a second one can be added. Say so outright. */}
+          <p className="muted" style={{ fontSize: 'var(--t-2xs)', marginTop: 'var(--s2)' }}>
+            {modality.length > 1
+              ? 'Every session gives each style a share of the time.'
+              : 'Tap a second style to blend them — strength plus Pilates puts both in one session.'}
+          </p>
         </section>
 
         <section className="section">
